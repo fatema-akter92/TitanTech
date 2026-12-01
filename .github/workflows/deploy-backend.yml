@@ -1,0 +1,109 @@
+name: Deploy backend
+
+# Ships the Django app to the VPS behind titantech.devtechguru.cloud.
+#
+# The repository is private, so nothing is cloned on the server -- the runner
+# rsyncs the tree it already checked out. That keeps Git credentials off the
+# box entirely; the deploy key only ever authorises SSH in the other
+# direction.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+concurrency:
+  # Never let two deploys interleave rsync and migrate on one host.
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Load SSH key
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Pinned host key rather than StrictHostKeyChecking=no: without it
+          # this step would authenticate to whatever answers on that address.
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Rsync backend
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+        run: |
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            --exclude '.venv' \
+            --exclude '__pycache__' \
+            --exclude '*.pyc' \
+            --exclude '.pytest_cache' \
+            --exclude 'scripts/data' \
+            --exclude '.env' \
+            --exclude 'media' \
+            --exclude 'staticfiles' \
+            backend/ "$USER@$HOST:/home/$USER/app/backend/"
+
+      # --delete above would otherwise remove server-only state. .env holds
+      # the live secrets, media holds the product imagery, and staticfiles is
+      # regenerated below -- all three are excluded, not recreated.
+
+      - name: Install, migrate, restart
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$USER@$HOST" bash -se <<'REMOTE'
+          set -euo pipefail
+          cd /home/titantech/app
+          export DJANGO_SETTINGS_MODULE=config.settings.prod
+          # This box ships mysql_config but no pkg-config file for it, so
+          # mysqlclient cannot discover its own build flags unaided.
+          export MYSQLCLIENT_CFLAGS="$(mysql_config --cflags)"
+          export MYSQLCLIENT_LDFLAGS="$(mysql_config --libs)"
+
+          .venv/bin/python -m pip install --quiet -r backend/requirements/prod.txt
+
+          cd backend
+          ../.venv/bin/python manage.py migrate --noinput
+          ../.venv/bin/python manage.py collectstatic --noinput
+          ../.venv/bin/python manage.py check --deploy --fail-level ERROR
+
+          sudo -n systemctl restart titantech-api
+          REMOTE
+
+      - name: Verify the service answers
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$USER@$HOST" bash -se <<'REMOTE'
+          set -euo pipefail
+          # Gunicorn needs a moment to bind after a restart; fail loudly
+          # rather than reporting a green deploy over a dead service.
+          for attempt in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+              -H 'Host: titantech.devtechguru.cloud' \
+              -H 'X-Forwarded-Proto: https' \
+              http://127.0.0.1:8030/api/v1/categories/ || true)
+            if [ "$code" = "200" ]; then
+              echo "categories endpoint OK after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Service did not return 200 (last: ${code:-none})"
+          sudo -n systemctl status titantech-api --no-pager || true
+          exit 1
+          REMOTE
