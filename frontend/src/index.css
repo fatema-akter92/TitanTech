@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens derived from docs/design-system.md.
+ *
+ * Two accessibility corrections from §8 of that doc are applied here rather
+ * than replicating the source site's behaviour:
+ *   1. `brand` (#ef4a23) fails WCAG AA on white, so it is never used for body
+ *      or price text -- `price` (#d51e0b) is. `brand` is reserved for icon
+ *      glyphs, active dots, and hover accents.
+ *   2. Button fill is `action` (indigo), which passes AA against white.
+ *
+ * Three further corrections came out of the axe pass in `e2e/a11y.spec.js`,
+ * and each is a measured number rather than a preference. Re-check them there
+ * before changing any of these values:
+ *
+ *   3. `success` and `warning` are used as text on their own 10% tint by the
+ *      Badge primitive and by CartNotices. At the design doc's #1a7f4b /
+ *      #b45309 both landed on 4.39:1 against that tint -- under AA by a
+ *      hair -- so both were darkened one step. They now clear 5.5:1 on the
+ *      tint and better than 6:1 on white.
+ *   4. `ink-subtle` (#838383) is 3.79:1 on white and 3.44:1 on `page`. It can
+ *      therefore never carry live text on a light surface. It is kept only
+ *      for genuinely inactive things -- `disabled:` states, which WCAG 1.4.3
+ *      exempts, and decorative glyphs. Muted body copy is `ink-muted`
+ *      (5.74:1 on white).
+ *   5. Muted text on the dark `chrome` bar needs its own token: `ink-subtle`
+ *      there is only 4.83:1, which passes but reads as dim grey-on-black.
+ *      `ink-inverse` (11.66:1 on chrome) is the muted tier for dark surfaces.
+ */
+@theme {
+  /* --- Brand palette --- */
+  --color-brand: #ef4a23;
+  --color-brand-dark: #d51e0b;
+  --color-price: #d51e0b;
+  --color-action: #3749bb;
+  --color-action-hover: #2c3a95;
+  --color-save: #6e2594;
+  --color-chrome: #081621;
+  --color-page: #f2f4f8;
+  --color-tint: rgba(55, 73, 187, 0.05);
+
+  /* --- Neutrals --- */
+  --color-ink: #212121;
+  --color-ink-muted: #666666;
+  /* Disabled states and decorative glyphs only -- see note 4 above. */
+  --color-ink-subtle: #838383;
+  /* The muted tier for text sitting on `chrome` -- see note 5 above. */
+  --color-ink-inverse: #c9cfd6;
+  --color-line: #dddddd;
+
+  /* --- Status --- */
+  --color-success: #146b3d;
+  --color-warning: #9a4708;
+  --color-danger: #b91c1c;
+  --color-info: #3749bb;
+
+  /* --- Radii --- */
+  --radius-card: 5px;
+  --radius-pill: 999px;
+
+  /* --- Elevation --- */
+  --shadow-el-1: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-el-2: 0 2px 6px rgba(0, 0, 0, 0.1);
+  --shadow-el-4: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-dropdown: 0 5px 5px rgba(0, 0, 0, 0.1), 0 10px 15px rgba(0, 0, 0, 0.1),
+    0 -3px 0 0 var(--color-brand);
+
+  /* --- Type --- */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /*
+   * A visible focus ring on every interactive element, keyboard-only so it
+   * does not fire on mouse clicks (PRD §9.3, WCAG 2.1 AA).
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  /* Respect a reduced-motion preference rather than animating regardless. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Skip link: first thing in the tab order, visible only when focused. */
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    z-index: 100;
+    padding: 0.75rem 1rem;
+    background: var(--color-chrome);
+    color: #fff;
+  }
+
+  .skip-link:focus {
+    left: 0.5rem;
+    top: 0.5rem;
+  }
+}
