@@ -1,5 +1,7 @@
 import axios from 'axios'
 
+import { tryStaticFallback } from './staticFallback'
+
 /*
  * The access token is held in a module-scoped variable -- in memory only.
  * The refresh token lives in an HttpOnly cookie the browser sends automatically
@@ -66,6 +68,11 @@ api.interceptors.response.use(
   async (error) => {
     const { config, response } = error
     const isRefreshCall = config?.url?.includes('/auth/refresh/')
+
+    if (response?.status === 404 && !import.meta.env.VITE_API_BASE_URL) {
+      const fallback = await tryStaticFallback(config)
+      if (fallback) return fallback
+    }
 
     if (response?.status === 401 && !config?._retried && !isRefreshCall) {
       config._retried = true
