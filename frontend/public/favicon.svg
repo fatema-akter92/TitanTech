@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="TitanTech">
+  <!--
+    The same hexagon-and-T mark the header and footer draw, redrawn for a
+    16px tab strip: the header version is a 1.8px outline, which disappears at
+    favicon size, so the hexagon is filled and the T is thickened until both
+    read at 16px. Brand orange on a filled shape rather than an outline also
+    keeps the mark visible against a dark browser theme, where a transparent
+    outline mark all but vanishes.
+  -->
+  <path d="M12 1l8.5 4.9v12.2L12 23l-8.5-4.9V5.9z" fill="#ef4a23"/>
+  <path d="M7.8 9.4h8.4M12 9.4v7.4" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+</svg>
