@@ -13,6 +13,11 @@
 [![Tests](https://img.shields.io/badge/tests-1%2C358%20backend%20%2B%20105%20e2e-brightgreen)](#testing)
 [![a11y](https://img.shields.io/badge/axe-0%20violations-brightgreen)](#accessibility--performance)
 
+----------
+Visit LiveLink: https://titan-tech-mu.vercel.app/ 
+
+-----
+
 <img src="docs/screenshots/01-home.png" alt="TitanTech storefront home page" width="100%">
 
 </div>
